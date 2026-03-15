@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图表调试页面</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .debug-section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin: 20px 0;
+        }
+        .api-test {
+            margin: 10px 0;
+        }
+        .api-test button {
+            padding: 8px 16px;
+            margin-right: 10px;
+            background: #409eff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .api-test button:hover {
+            background: #337ecc;
+        }
+        .result {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .error {
+            background: #fef0f0;
+            color: #f56c6c;
+        }
+        .success {
+            background: #f0f9ff;
+            color: #67c23a;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>统计分析图表调试页面</h1>
+        
+        <div class="debug-section">
+            <h2>API 测试</h2>
+            <div class="api-test">
+                <button onclick="testCategoryAPI()">测试类别统计API</button>
+                <button onclick="testTransactionAPI()">测试交易统计API</button>
+                <button onclick="testReviewAPI()">测试评价统计API</button>
+            </div>
+            <div class="api-test">
+                <button onclick="testCategoryChart()">测试类别图表API</button>
+                <button onclick="testTransactionChart()">测试交易图表API</button>
+                <button onclick="testReviewChart()">测试评价图表API</button>
+            </div>
+            <div id="api-result" class="result"></div>
+        </div>
+        
+        <div class="debug-section">
+            <h2>图表渲染测试</h2>
+            <div class="api-test">
+                <button onclick="renderCategoryChart()">渲染类别分布图</button>
+                <button onclick="renderTransactionChart()">渲染交易趋势图</button>
+                <button onclick="renderReviewChart()">渲染评价分布图</button>
+            </div>
+            <div id="chart1" class="chart-container"></div>
+        </div>
+        
+        <div class="debug-section">
+            <h2>模拟数据测试</h2>
+            <div class="api-test">
+                <button onclick="testMockData()">使用模拟数据渲染图表</button>
+            </div>
+            <div id="chart2" class="chart-container"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api/admin';
+        
+        function logResult(message, isError = false) {
+            const resultDiv = document.getElementById('api-result');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = isError ? 'error' : 'success';
+            resultDiv.innerHTML = `<div class="${className}">[${timestamp}] ${message}</div>` + resultDiv.innerHTML;
+        }
+        
+        async function testAPI(url, description) {
+            try {
+                logResult(`正在测试: ${description}`);
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    logResult(`✅ ${description} 成功: ${JSON.stringify(data.data, null, 2)}`);
+                    return data.data;
+                } else {
+                    logResult(`❌ ${description} 失败: ${data.message}`, true);
+                    return null;
+                }
+            } catch (error) {
+                logResult(`❌ ${description} 网络错误: ${error.message}`, true);
+                return null;
+            }
+        }
+        
+        async function testCategoryAPI() {
+            await testAPI(`${API_BASE}/analytics/categories`, '类别统计API');
+        }
+        
+        async function testTransactionAPI() {
+            await testAPI(`${API_BASE}/analytics/transactions`, '交易统计API');
+        }
+        
+        async function testReviewAPI() {
+            await testAPI(`${API_BASE}/analytics/reviews`, '评价统计API');
+        }
+        
+        async function testCategoryChart() {
+            await testAPI(`${API_BASE}/charts/category-distribution`, '类别图表API');
+        }
+        
+        async function testTransactionChart() {
+            await testAPI(`${API_BASE}/charts/transaction-trend`, '交易图表API');
+        }
+        
+        async function testReviewChart() {
+            await testAPI(`${API_BASE}/charts/review-distribution`, '评价图表API');
+        }
+        
+        async function renderCategoryChart() {
+            const data = await testAPI(`${API_BASE}/charts/category-distribution`, '类别图表API');
+            if (data) {
+                renderChart('chart1', data);
+            }
+        }
+        
+        async function renderTransactionChart() {
+            const data = await testAPI(`${API_BASE}/charts/transaction-trend`, '交易图表API');
+            if (data) {
+                renderChart('chart1', data);
+            }
+        }
+        
+        async function renderReviewChart() {
+            const data = await testAPI(`${API_BASE}/charts/review-distribution`, '评价图表API');
+            if (data) {
+                renderChart('chart1', data);
+            }
+        }
+        
+        function renderChart(containerId, chartData) {
+            const container = document.getElementById(containerId);
+            const chart = echarts.init(container);
+            
+            let option = {};
+            
+            switch (chartData.chartType) {
+                case 'pie':
+                    option = {
+                        title: { text: chartData.title, left: 'center' },
+                        tooltip: { trigger: 'item', formatter: '{a} <br/>{b}: {c} ({d}%)' },
+                        legend: { orient: 'vertical', left: 'left' },
+                        series: [{
+                            name: chartData.series[0]?.name || '数据',
+                            type: 'pie',
+                            radius: '50%',
+                            data: chartData.series[0]?.data?.map(item => ({
+                                name: item[0],
+                                value: item[1]
+                            })) || []
+                        }]
+                    };
+                    break;
+                case 'bar':
+                    option = {
+                        title: { text: chartData.title, left: 'center' },
+                        tooltip: { trigger: 'axis' },
+                        xAxis: { type: 'category', data: chartData.labels || [] },
+                        yAxis: { type: 'value' },
+                        series: chartData.series?.map(series => ({
+                            name: series.name,
+                            type: 'bar',
+                            data: series.data || []
+                        })) || []
+                    };
+                    break;
+                case 'line':
+                    option = {
+                        title: { text: chartData.title, left: 'center' },
+                        tooltip: { trigger: 'axis' },
+                        legend: { data: chartData.series?.map(s => s.name) || [] },
+                        xAxis: { type: 'category', data: chartData.labels || [] },
+                        yAxis: { type: 'value' },
+                        series: chartData.series?.map(series => ({
+                            name: series.name,
+                            type: 'line',
+                            data: series.data || [],
+                            smooth: true
+                        })) || []
+                    };
+                    break;
+            }
+            
+            chart.setOption(option);
+            logResult(`✅ 图表渲染成功: ${chartData.title}`);
+        }
+        
+        function testMockData() {
+            // 模拟饼图数据
+            const mockPieData = {
+                chartType: 'pie',
+                title: '模拟类别分布',
+                series: [{
+                    name: '商品数量',
+                    data: [
+                        ['数码产品', 5],
+                        ['图书教材', 2],
+                        ['运动器材', 2],
+                        ['生活用品', 2]
+                    ]
+                }]
+            };
+            
+            renderChart('chart2', mockPieData);
+        }
+        
+        // 页面加载时的初始化
+        window.onload = function() {
+            logResult('页面加载完成，可以开始测试API');
+        };
+    </script>
+</body>
+</html>
